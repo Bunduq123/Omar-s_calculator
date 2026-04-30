@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Omar's Pro Solver + Game</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        /* Game Overlay Styling */
+        #gameOverlay {
+            display: none; /* Hidden by default */
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: #1a1a2e;
+            padding: 20px;
+            border-radius: 20px;
+            border: 3px solid #e94560;
+            box-shadow: 0 0 50px rgba(0,0,0,0.9);
+            z-index: 100;
+            width: 320px;
+            text-align: center;
+        }
+        canvas { 
+            background: #243447; 
+            display: block; 
+            margin: 10px auto; 
+            border-radius: 8px; 
+            width: 100%;
+        }
+        .close-game {
+            position: absolute;
+            right: 10px;
+            top: 10px;
+            background: #e94560;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body class="dark-mode">
+
+<div class="calculator">
+    <div class="top-bar">
+        <button class="theme-btn" onclick="toggleTheme()">🌓 Mode</button>
+        <div id="hint">Scientific Solver</div>
+    </div>
+    <input type="text" id="display" placeholder="0" spellcheck="false">
+    
+    <div class="grid">
+        <button class="special" onclick="clearD()">AC</button>
+        <button class="special" onclick="moveCursor(-1)">←</button>
+        <button class="special" onclick="moveCursor(1)">→</button>
+        <!-- NEW GAME BUTTON -->
+        <button class="op" style="background: #e94560; color: white;" onclick="openGame()">GAMES</button>
+
+        <button class="op" onclick="add(' ( ')">(</button>
+        <button class="op" onclick="add(' ) ')">)</button>
+        <button class="op" onclick="add('π')">π</button>
+        <button class="op" onclick="add(' / ')">a/b</button>
+
+        <button class="num" onclick="add('7')">7</button>
+        <button class="num" onclick="add('8')">8</button>
+        <button class="num" onclick="add('9')">9</button>
+        <button class="op" onclick="add(' * ')">×</button>
+
+        <button class="num" onclick="add('4')">4</button>
+        <button class="num" onclick="add('5')">5</button>
+        <button class="num" onclick="add('6')">6</button>
+        <button class="op" onclick="add(' - ')">−</button>
+
+        <button class="num" onclick="add('1')">1</button>
+        <button class="num" onclick="add('2')">2</button>
+        <button class="num" onclick="add('3')">3</button>
+        <button class="op" onclick="add(' + ')">+</button>
+
+        <button class="num" onclick="add('0')">0</button>
+        <button class="num" onclick="add('.')">.</button>
+        <button class="num" onclick="add('x')">X</button>
+        <button class="num" onclick="add(' = ')">=</button>
+
+        <button class="op" onclick="add(' √ ')">√</button>
+        <button class="op" onclick="add(' ∛ ')">∛</button>
+        <button class="op" onclick="add(' ^ 2 ')">x²</button>
+        <button class="special" onclick="backspace()">DEL</button>
+        
+        <button class="ans-btn" style="grid-column: span 2;" onclick="calc()">Ans (=)</button>
+        <button class="solve-btn" style="grid-column: span 2;" onclick="solveX()">SOLVE X</button>
+    </div>
+</div>
+
+<!-- GAME OVERLAY -->
+<div id="gameOverlay">
+    <button class="close-game" onclick="closeGame()">X</button>
+    <h3 style="margin-top:0">SQUARE JUMPER</h3>
+    <div style="font-size: 12px;">Score: <span id="scoreVal">0</span> | Lives: <span id="livesVal">3</span></div>
+    <canvas id="miniGame" width="400" height="150"></canvas>
+    <button id="pauseBtn" style="padding:5px 15px; background:#ff9f0a; border:none; border-radius:5px; color:white;">PAUSE</button>
+</div>
+
+<script src="script.js"></script>
+
+<script>
+    // --- GAME LOGIC ---
+    const canvas = document.getElementById("miniGame");
+    const ctx = canvas.getContext("2d");
+    const scoreEl = document.getElementById("scoreVal");
+    const livesEl = document.getElementById("livesVal");
+    const pauseBtn = document.getElementById("pauseBtn");
+    
+    let score, lives, gameActive, isPaused, frame, gameSpeed, obstacles, player;
+
+    function openGame() {
+        document.getElementById("gameOverlay").style.display = "block";
+        resetGame();
+        gameUpdate();
+    }
+
+    function closeGame() {
+        document.getElementById("gameOverlay").style.display = "none";
+        gameActive = false;
+    }
+
+    function resetGame() {
+        score = 0; lives = 3; gameActive = true; isPaused = false;
+        frame = 0; gameSpeed = 4; obstacles = [];
+        player = { x: 40, y: 120, w: 25, h: 25, color: "#e94560", dy: 0, jumpPower: -9, gravity: 0.6, grounded: false };
+    }
+
+    function gameUpdate() {
+        if (!gameActive || isPaused) return;
+        ctx.clearRect(0, 0, 400, 150);
+        ctx.fillStyle = "#0f3460"; ctx.fillRect(0, 130, 400, 20);
+
+        player.dy += player.gravity;
+        player.y += player.dy;
+        if (player.y + player.h > 130) { player.y = 130 - player.h; player.dy = 0; player.grounded = true; }
+
+        ctx.fillStyle = player.color; ctx.fillRect(player.x, player.y, player.w, player.h);
+
+        if (frame % 80 === 0) obstacles.push({ x: 420, w: 15, h: 25 });
+        obstacles.forEach((obs, i) => {
+            obs.x -= gameSpeed;
+            ctx.fillStyle = "white"; ctx.fillRect(obs.x, 130 - obs.h, obs.w, obs.h);
+            if (player.x < obs.x + obs.w && player.x + player.w > obs.x && player.y + player.h > 130 - obs.h) {
+                lives--; livesEl.innerText = lives; obstacles.splice(i, 1);
+                if (lives <= 0) { gameActive = false; alert("Game Over! Score: " + score); closeGame(); }
+            }
+            if (obs.x + obs.w < 0) { obstacles.splice(i, 1); score++; scoreEl.innerText = score; gameSpeed += 0.1; }
+        });
+        frame++;
+        requestAnimationFrame(gameUpdate);
+    }
+
+    function performJump() { if(player.grounded && gameActive && !isPaused) { player.dy = player.jumpPower; player.grounded = false; } }
+
+    pauseBtn.addEventListener("click", () => {
+        isPaused = !isPaused;
+        pauseBtn.innerText = isPaused ? "RESUME" : "PAUSE";
+        if (!isPaused) gameUpdate();
+    });
+
+    window.addEventListener("mousedown", (e) => { if(gameActive && e.target.id === "miniGame") performJump(); });
+    window.addEventListener("keydown", (e) => { if(e.code === "Space" && gameActive) performJump(); });
+</script>
+</body>
+</html>
